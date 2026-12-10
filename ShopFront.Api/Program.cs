@@ -6,11 +6,12 @@ using Microsoft.IdentityModel.Tokens;
 using ShopFront.Api.Data;
 using ShopFront.Api.Models;
 using ShopFront.Api.Services;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
-builder.Services.AddProblemDetails();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));builder.Services.AddProblemDetails();
 
 builder.Services.AddDbContext<AppDb>((sp, o) =>
     o.UseSqlite(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")));
@@ -43,6 +44,7 @@ using (var scope = app.Services.CreateScope())
 {
     await scope.ServiceProvider.GetRequiredService<AppDb>().Database.MigrateAsync();
     await DbSeeder.SeedAsync(scope.ServiceProvider);
+    await DbSeeder.SeedCatalogAsync(scope.ServiceProvider.GetRequiredService<AppDb>());
 }
 
 app.UseExceptionHandler();

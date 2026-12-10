@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using ShopFront.Api.Models;
 
 namespace ShopFront.Api.Data;
@@ -24,4 +25,25 @@ public static class DbSeeder
         var result = await users.CreateAsync(admin, password);
         if (result.Succeeded) await users.AddToRoleAsync(admin, AppRoles.Admin);
     }
+
+   public static async Task SeedCatalogAsync(AppDb db)
+    {
+    if (await db.Categories.AnyAsync()) return;
+
+    var books = new Category { Name = "Books" };
+    var electronics = new Category { Name = "Electronics" };
+    var home = new Category { Name = "Home" };
+
+    db.Products.AddRange(
+        new Product { Name = "C# Handbook", Description = "A practical guide to modern C#.", PricePaise = 59900, Stock = 25, Category = books },
+        new Product { Name = "SQL Essentials", Description = "Queries, joins, and indexes.", PricePaise = 44900, Stock = 30, Category = books },
+        new Product { Name = "Wireless Mouse", Description = "2.4 GHz, silent clicks.", PricePaise = 69900, Stock = 40, Category = electronics },
+        new Product { Name = "USB-C Hub", Description = "6 ports with HDMI.", PricePaise = 149900, Stock = 15, Category = electronics },
+        new Product { Name = "Mechanical Keyboard", Description = "Hot-swappable switches.", PricePaise = 349900, Stock = 10, Category = electronics },
+        new Product { Name = "Desk Lamp", Description = "Dimmable LED lamp.", PricePaise = 89900, Stock = 20, Category = home },
+        new Product { Name = "Steel Water Bottle", Description = "750 ml, keeps drinks cold.", PricePaise = 39900, Stock = 50, Category = home },
+        new Product { Name = "Cushion Cover Set", Description = "Set of four cotton covers.", PricePaise = 59900, Stock = 35, Category = home });
+
+    await db.SaveChangesAsync();
+    } 
 }
