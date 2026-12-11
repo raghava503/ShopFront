@@ -25,11 +25,12 @@ public class AppDb(DbContextOptions<AppDb> options) : IdentityDbContext<AppUser>
 
         modelBuilder.Entity<CartItem>().HasIndex(c => new { c.UserId, c.ProductId }).IsUnique();
 
-        modelBuilder.Entity<Order>(o =>
-        {
-         o.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
-            o.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-        });
+       modelBuilder.Entity<Order>(o =>
+      {
+     o.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsConcurrencyToken();
+     o.HasIndex(x => x.GatewayOrderId).IsUnique();
+     o.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+    });
 
         modelBuilder.Entity<OrderItem>()
              .HasOne(i => i.Product).WithMany().HasForeignKey(i => i.ProductId)

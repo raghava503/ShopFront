@@ -11,7 +11,8 @@ public class Order
     public OrderStatus Status { get; set; } = OrderStatus.Pending;
     public long TotalPaise { get; set; }
     public List<OrderItem> Items { get; set; } = new();
-
+    public string? GatewayOrderId { get; set; }
+    public string? PaymentId { get; set; }
     public bool CanMoveTo(OrderStatus next) => (Status, next) switch
     {
         (OrderStatus.Pending, OrderStatus.Paid) => true,
