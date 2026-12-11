@@ -482,4 +482,5 @@ $RECYCLE.BIN/
 *.swp
 # SQLite database files
 shopfront.db*
+ShopFront.Api/wwwroot/**
 
