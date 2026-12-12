@@ -6,26 +6,36 @@ namespace ShopFront.Api.Data;
 
 public static class DbSeeder
 {
-    public static async Task SeedAsync(IServiceProvider services)
+   public static async Task SeedAsync(IServiceProvider services)
+{
+    var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("DbSeeder");
+
+    var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
+    foreach (var role in new[] { AppRoles.Admin, AppRoles.Customer })
+        if (!await roleManager.RoleExistsAsync(role))
+            await roleManager.CreateAsync(new IdentityRole(role));
+
+    var config = services.GetRequiredService<IConfiguration>();
+    var email = config["Seed:AdminEmail"];
+    var password = config["Seed:AdminPassword"];
+    if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
     {
-        var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
-        foreach (var role in new[] { AppRoles.Admin, AppRoles.Customer })
-            if (!await roleManager.RoleExistsAsync(role))
-                await roleManager.CreateAsync(new IdentityRole(role));
-
-        var config = services.GetRequiredService<IConfiguration>();
-        var email = config["Seed:AdminEmail"];
-        var password = config["Seed:AdminPassword"];
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password)) return;
-
-        var users = services.GetRequiredService<UserManager<AppUser>>();
-        if (await users.FindByEmailAsync(email) is not null) return;
-
-        var admin = new AppUser { UserName = email, Email = email, FullName = "Store Admin" };
-        var result = await users.CreateAsync(admin, password);
-        if (result.Succeeded) await users.AddToRoleAsync(admin, AppRoles.Admin);
+        logger.LogWarning("Admin seeding skipped: Seed:AdminEmail or Seed:AdminPassword is not configured.");
+        return;
     }
 
+    var users = services.GetRequiredService<UserManager<AppUser>>();
+    if (await users.FindByEmailAsync(email) is not null) return;
+
+    var admin = new AppUser { UserName = email, Email = email, FullName = "Store Admin" };
+    var result = await users.CreateAsync(admin, password);
+    if (!result.Succeeded)
+        throw new InvalidOperationException(
+            "Admin seeding failed: " + string.Join("; ", result.Errors.Select(e => e.Description)));
+
+    await users.AddToRoleAsync(admin, AppRoles.Admin);
+    logger.LogInformation("Seeded admin account {Email}.", email);
+}
    public static async Task SeedCatalogAsync(AppDb db)
     {
     if (await db.Categories.AnyAsync()) return;
