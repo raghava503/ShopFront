@@ -13,10 +13,17 @@ namespace ShopFront.Api.Controllers;
 [Route("api/[controller]")]
 public class OrdersController(AppDb db, TimeProvider time) : ControllerBase
 {
-    [HttpPost]
-    public async Task<ActionResult<OrderResponse>> Checkout()
+   [HttpPost]
+public async Task<ActionResult<OrderResponse>> Checkout()
+{
+    var userId = User.GetUserId();
+    var strategy = db.Database.CreateExecutionStrategy();
+
+    // Everything inside runs as one retriable unit: if the connection drops mid-checkout,
+    // the whole block, transaction included, starts again from the top.
+    return await strategy.ExecuteAsync<ActionResult<OrderResponse>>(async () =>
     {
-        var userId = User.GetUserId();
+        db.ChangeTracker.Clear();
 
         var cart = await db.CartItems
             .Where(c => c.UserId == userId)
@@ -67,8 +74,8 @@ public class OrdersController(AppDb db, TimeProvider time) : ControllerBase
         await tx.CommitAsync();
 
         return CreatedAtAction(nameof(GetById), new { id = order.Id }, ToResponse(order));
-    }
-
+    });
+}
     [HttpGet]
     public async Task<List<OrderResponse>> GetMine()
     {

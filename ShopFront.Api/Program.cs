@@ -14,9 +14,17 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));builder.Services.AddProblemDetails();
 
-builder.Services.AddDbContext<AppDb>((sp, o) =>
-    o.UseSqlite(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")));
+builder.Services.AddDbContext<AppDb>((sp, options) =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    var connectionString = config.GetConnectionString("Default");
 
+    if (config["Database:Provider"] == "SqlServer")
+        options.UseSqlServer(connectionString, sql =>
+            sql.EnableRetryOnFailure(maxRetryCount: 10, maxRetryDelay: TimeSpan.FromSeconds(15), errorNumbersToAdd: null));
+    else
+        options.UseSqlite(connectionString);
+});
 builder.Services.AddIdentityCore<AppUser>(o => o.Password.RequiredLength = 8)
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<AppDb>();
@@ -37,6 +45,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             RoleClaimType = AppRoles.ClaimType
         };
     });
+    builder.Services.AddHealthChecks();
 builder.Services.AddAuthorization();
 builder.Services.AddHttpClient<IPaymentGateway, RazorpayGateway>(
     c => c.BaseAddress = new Uri("https://api.razorpay.com/"));
@@ -60,11 +69,16 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    await scope.ServiceProvider.GetRequiredService<AppDb>().Database.MigrateAsync();
-    await DbSeeder.SeedAsync(scope.ServiceProvider);
-    await DbSeeder.SeedCatalogAsync(scope.ServiceProvider.GetRequiredService<AppDb>());
-}
+    var db = scope.ServiceProvider.GetRequiredService<AppDb>();
 
+    if (db.Database.IsSqlServer())
+        await db.Database.MigrateAsync();      // production: versioned migrations
+    else
+        await db.Database.EnsureCreatedAsync();  // local dev and tests: build from the model
+
+    await DbSeeder.SeedAsync(scope.ServiceProvider);
+    await DbSeeder.SeedCatalogAsync(db);
+}
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
@@ -77,6 +91,7 @@ app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHealthChecks("/health");
 app.Run();
 
 public partial class Program { }
